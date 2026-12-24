@@ -7,7 +7,7 @@ COPY package.json ./
 
 RUN yarn
 
-COPY index.js ./
+COPY index.js mask.js ./
 
 ENV PORT=8080
 

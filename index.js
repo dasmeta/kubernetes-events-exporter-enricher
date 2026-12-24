@@ -2,6 +2,7 @@ const express = require("express");
 const bodyParser = require("body-parser");
 const k8s = require("@kubernetes/client-node");
 const axios = require("axios");
+const { maskEvent } = require("./mask");
 
 const DOWNSTREAM_WEBHOOK = process.env.DOWNSTREAM_WEBHOOK;
 
@@ -89,7 +90,19 @@ app.post("/events", async (req, res) => {
 
     event.definition = definition;
 
-    axios.post(DOWNSTREAM_WEBHOOK, event);
+    let maskedEvent;
+    try {
+        maskedEvent = maskEvent(event);
+    } catch(err) {
+        // Never fall back to sending the unmasked event
+        console.log(`Event dropped, masking failed: ${err.name}`);
+        return res.status(500).json({ ok: false });
+    }
+
+    axios.post(DOWNSTREAM_WEBHOOK, maskedEvent).catch((err) => {
+        // Log only the reason: the full error contains the event and the webhook URL
+        console.log(`Forwarding event failed: ${err.response?.status || err.code || err.name}`);
+    });
 
     res.json({ ok: true });
 });
